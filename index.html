@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Decoració &amp; Mobiliari Casament</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Nunito+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script>
+  tailwind.config = { darkMode: 'class', theme: { extend: { fontFamily: { serif: ['"Cormorant Garamond"', 'serif'], sans: ['"Nunito Sans"', 'sans-serif'] } } } };
+</script>
+<style>
+  :root { --page:#FAF7F8; --card:#F6E9ED; --inner:#FCF5F7; --inner2:#EFDDE3; --ink:#3B2F35; --muted:#8A7780; --line:#E6CFD7; --accent:#B55475; }
+  html.dark { --page:#181517; --card:#241F22; --inner:#2D272B; --inner2:#362F34; --ink:#F1E8EC; --muted:#A8979F; --line:#3E363B; --accent:#D77A9A; }
+  body { background: var(--page); color: var(--ink); font-family: 'Nunito Sans', sans-serif; transition: background .3s; }
+  .font-title { font-family: 'Cormorant Garamond', serif; }
+  .scene { perspective: 1600px; }
+  .flipper { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.4,.2,.2,1); }
+  .flipper.is-flipped { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .face.back { transform: rotateY(180deg); }
+  .field { background: var(--inner); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); }
+  .field:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .field[readonly] { background: transparent; border-color: transparent; }
+  .soft-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+  .soft-scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 6px; }
+  .btn { display:inline-flex; align-items:center; gap:.4rem; border-radius: 9999px; padding:.45rem .9rem; font-size:.8rem; font-weight:600; background: var(--inner); border:1px solid var(--line); color: var(--ink); transition: all .15s; }
+  .btn:hover { background: var(--inner2); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color:#fff; }
+  .btn-primary:hover { filter: brightness(1.08); background: var(--accent); }
+  .pill { display:inline-flex; align-items:center; gap:.3rem; border-radius:9999px; padding:.15rem .6rem; font-size:.7rem; font-weight:600; background: var(--inner2); color: var(--ink); }
+  #print-root { display: none; }
+  @media print {
+    html, body { background:#fff !important; color:#000 !important; }
+    #root { display: none !important; }
+    #print-root { display: block !important; }
+    .print-card { break-inside: avoid; page-break-inside: avoid; }
+    @page { margin: 12mm; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="print-root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>window.react = window.React; /* lucide-react UMD espera el global en minúscules */</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide-react@0.263.1/dist/umd/lucide-react.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+
+<script type="text/babel" data-presets="react">
+/* ==========================================================================
+   1. CONFIGURACIÓ DEL NÚVOL (Supabase)  — veure README.md per als passos
+   --------------------------------------------------------------------------
+   Enganxa aquí la URL i la clau "anon public" del teu projecte Supabase.
+   (També es poden posar des de ⚙ Configuració sense editar el codi.)
+   Si queden buides, l'app funciona amb localStorage (només aquest navegador).
+   ========================================================================== */
+const SUPABASE_CONFIG = {
+  url: '',      // p. ex. 'https://kvyvabusjqzirdgotqpz.supabase.co'
+  anonKey: '',  // p. ex. 'sb_publishable_pWsfK8PGP6Dm2KIWSbUpYQ_G8bg67Xy'
+};
+
+const {
+  Search, Plus, Moon, Sun, Upload, Download, Eye, Settings, RotateCw, ChevronLeft, ChevronRight, X, Trash2,
+  Pencil, ExternalLink, Printer, Cloud, CloudOff, Check, ArrowUp, ArrowDown, Maximize2, Image: ImageIcon,
+  Filter, FileSpreadsheet, ClipboardList, FileJson, Star, Heart,
+} = LucideReact;
+const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+/* ============================== 2. CONSTANTS ============================== */
+const STATUSES = [
+  { key: 'Comprat', color: '#A5B592' },
+  { key: 'Reservat', color: '#809EC2' },
+  { key: 'Falta decidir', color: '#E7BC29' },
+  { key: 'Pendent', color: '#B55475' },
+];
+const STATUS_COLOR = Object.fromEntries(STATUSES.map(s => [s.key, s.color]));
+const ZONES = ['Cerimònia', 'Cocktail', 'Festa', 'Interior Casa', 'General', 'Chill out', 'Exteriors', 'Camí Bosc', 'Pujada exterior', '(Sense categoria)'];
+const LS_DATA = 'casament-cards-v1';
+const LS_CLOUD = 'casament-cloud-v1';
+const LS_PREFS = 'casament-prefs-v1';
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+const fmt = n => new Intl.NumberFormat('ca-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const safeLS = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  del: k => { try { localStorage.removeItem(k); } catch {} },
+};
+
+const prefSupplier = it => (it.suppliers || []).find(s => s.id === it.preferred) || null;
+const itemTotal = it => {
+  const s = prefSupplier(it); if (!s) return 0;
+  return s.type === 'fix' ? num(s.price) : num(it.units) * num(s.price);
+};
+const supplierTotal = (it, s) => (s.type === 'fix' ? num(s.price) : num(it.units) * num(s.price));
+const pad = n => String(n).padStart(3, '0');
+const nextId = items => pad(items.reduce((m, i) => Math.max(m, parseInt(i.id, 10) || 0), 0) + 1);
+
+/* ============================== SAMPLE DATA =============================== */
+const pic = (seed) => `https://picsum.photos/seed/${seed}/640/640`;
+const mk = (id, name, zone, status, units, desc, photos, suppliers, prefIdx) => {
+  const sup = suppliers.map(s => ({ id: uid(), name: s[0], url: s[1], photo: s[2] || '', type: s[3], price: s[4] }));
+  return { id, name, zone, status, units, desc, photos, suppliers: sup, preferred: prefIdx != null ? sup[prefIdx].id : null };
+};
+const SAMPLE = () => [
+  mk('001', 'Arc de cerimònia d\'eucaliptus', 'Cerimònia', 'Reservat', 1, 'Arc rodó de fusta amb eucaliptus i flors seques. Mides: 220 × 200 cm. Inclou muntatge i desmuntatge.', [pic('arc1'), pic('arc2'), pic('arc3')],
+    [['Flors Mireia', 'https://example.com/arc', pic('s1'), 'fix', 380], ['Decor Garrotxa', 'https://example.com/arc2', pic('s2'), 'fix', 450], ['Bloom Studio', 'https://example.com/arc3', pic('s3'), 'fix', 410]], 0),
+  mk('002', 'Cadires de fusta plegables', 'Cerimònia', 'Falta decidir', 80, 'Cadira plegable color natural, estil rústic. Mides: 44 × 40 × 82 cm. Possibilitat de coixí blanc.', [pic('cadira1'), pic('cadira2')],
+    [['Lloguer Vallès', 'https://example.com/cadira', pic('s4'), 'unit', 2.8], ['EventMob', 'https://example.com/cadira2', pic('s5'), 'unit', 3.2]], 0),
+  mk('003', 'Taula imperial de fusta', 'Festa', 'Comprat', 4, 'Taula imperial de 3 m, fusta massissa. Comensals: 14–16 persones. Mantell de lli no inclòs.', [pic('taula1'), pic('taula2'), pic('taula3')],
+    [['Fusteria Bosc', 'https://example.com/taula', pic('s6'), 'unit', 95], ['Mobles Lloguer BCN', 'https://example.com/taula2', pic('s7'), 'unit', 110]], 0),
+  mk('004', 'Garlandes de bombetes', 'Exteriors', 'Pendent', 12, 'Garlanda de bombetes càlides, 10 m per unitat, ús exterior IP65. Cal endoll cada 20 m.', [pic('llum1'), pic('llum2')],
+    [['Il·luminació Pons', 'https://example.com/llum', pic('s8'), 'unit', 18.5], ['LedEvent', 'https://example.com/llum2', pic('s9'), 'fix', 190]], 1),
+  mk('005', 'Sofàs i puffs chill out', 'Chill out', 'Falta decidir', 6, 'Conjunt de sofàs baixos i puffs de lli en tons crema i terracota. Safata de fusta inclosa.', [pic('chill1'), pic('chill2'), pic('chill3')],
+    [['Lounge Events', 'https://example.com/chill', pic('s10'), 'fix', 620], ['Mobles Lloguer BCN', 'https://example.com/chill2', pic('s11'), 'fix', 700]], null),
+  mk('006', 'Cartells de benvinguda', 'Camí Bosc', 'Comprat', 8, 'Cartells de fusta pintats a mà amb text en català. Mides: 40 × 60 cm. Inclouen peu de ferro.', [pic('cartell1'), pic('cartell2')],
+    [['Lletres i Fusta', 'https://example.com/cartell', pic('s12'), 'unit', 22]], 0),
+  mk('007', 'Centres de taula amb flors de temporada', 'Festa', 'Reservat', 10, 'Centres baixos amb peònies, roses de jardí i verd. Colors: rosa pàl·lid, blanc i salvia.', [pic('flor1'), pic('flor2'), pic('flor3')],
+    [['Flors Mireia', 'https://example.com/centre', pic('s1'), 'unit', 38], ['Bloom Studio', 'https://example.com/centre2', pic('s3'), 'unit', 42]], 0),
+  mk('008', 'Fotomaton vintage', 'Interior Casa', 'Pendent', 1, 'Fotomaton amb impressió instantània i accessoris. Lloguer 4 hores amb operador.', [pic('foto1')],
+    [['Click & Smile', 'https://example.com/foto', pic('s13'), 'fix', 340]], 0),
+  mk('009', 'Catifes de jute per a l\'entrada', 'Pujada exterior', 'Falta decidir', 3, 'Catifes de jute natural per marcar el camí d\'accés. Mides: 80 × 300 cm.', [pic('catifa1'), pic('catifa2')],
+    [['Textil Home', 'https://example.com/catifa', pic('s14'), 'unit', 45], ['Jute & Co', 'https://example.com/catifa2', pic('s15'), 'unit', 39]], null),
+  mk('010', 'Espelmes i fanals', 'General', 'Pendent', 40, 'Fanals de vidre amb espelma LED. Alçada 25 cm. Útils per tot l\'espai.', [pic('fanal1'), pic('fanal2')],
+    [['Llum Calenta', 'https://example.com/fanal', pic('s16'), 'unit', 4.5], ['Decor Garrotxa', 'https://example.com/fanal2', pic('s2'), 'unit', 5.2]], 0),
+];
+
+/* ============================ 3. DATA LAYER ================================
+   Cloud (Supabase + Realtime) with automatic fallback to localStorage.     */
+function readCloudCfg() {
+  const saved = safeLS.get(LS_CLOUD);
+  if (saved) { try { const c = JSON.parse(saved); if (c.url && c.anonKey) return c; } catch {} }
+  return SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey ? SUPABASE_CONFIG : null;
+}
+
+function useStore() {
+  const [items, setItems] = useState([]);
+  const [ready, setReady] = useState(false);
+  const [backend, setBackend] = useState('local'); // 'local' | 'cloud'
+  const [sync, setSync] = useState('ok');          // 'ok' | 'saving' | 'error'
+  const [error, setError] = useState('');
+  const sb = useRef(null);
+  const timers = useRef({});
+  const clientId = useRef(uid());
+  const itemsRef = useRef([]);
+  itemsRef.current = items;
+
+  const loadLocal = () => {
+    const raw = safeLS.get(LS_DATA);
+    if (raw) { try { return JSON.parse(raw); } catch {} }
+    return null;
+  };
+
+  useEffect(() => {
+    let channel, cancelled = false;
+    const cfg = readCloudCfg();
+    if (!cfg || !window.supabase) {
+      const local = loadLocal() || SAMPLE();
+      setItems(local); setBackend('local'); setReady(true);
+      if (!loadLocal()) safeLS.set(LS_DATA, JSON.stringify(local));
+      const onStorage = e => { if (e.key === LS_DATA && e.newValue) { try { setItems(JSON.parse(e.newValue)); } catch {} } };
+      window.addEventListener('storage', onStorage);
+      return () => window.removeEventListener('storage', onStorage);
+    }
+    (async () => {
+      try {
+        const client = window.supabase.createClient(cfg.url, cfg.anonKey);
+        sb.current = client;
+        const { data, error: err } = await client.from('cards').select('id,data');
+        if (err) throw err;
+        if (cancelled) return;
+        let list = (data || []).map(r => r.data);
+        if (!list.length) { // primera connexió: migrem dades locals o d'exemple
+          list = loadLocal() || SAMPLE();
+          await client.from('cards').upsert(list.map(it => ({ id: it.id, data: { ...it, by: clientId.current } })));
+        }
+        setItems(list); setBackend('cloud'); setReady(true); setSync('ok');
+        channel = client.channel('cards-live').on('postgres_changes', { event: '*', schema: 'public', table: 'cards' }, p => {
+          if (p.eventType === 'DELETE') { setItems(prev => prev.filter(i => i.id !== p.old.id)); return; }
+          const row = p.new; if (!row || !row.data) return;
+          if (row.data.by === clientId.current || timers.current[row.id]) return;
+          setItems(prev => prev.some(i => i.id === row.id) ? prev.map(i => i.id === row.id ? row.data : i) : [...prev, row.data]);
+        }).subscribe();
+      } catch (e) {
+        console.error(e);
+        if (cancelled) return;
+        setError(e.message || 'Error de connexió'); setSync('error');
+        setItems(loadLocal() || SAMPLE()); setBackend('local'); setReady(true);
+      }
+    })();
+    return () => { cancelled = true; if (channel && sb.current) sb.current.removeChannel(channel); };
+  }, []);
+
+  // Persist local mode
+  useEffect(() => { if (ready && backend === 'local') safeLS.set(LS_DATA, JSON.stringify(items)); }, [items, ready, backend]);
+
+  const pushCloud = useCallback((item) => {
+    if (backend !== 'cloud' || !sb.current) return;
+    setSync('saving');
+    clearTimeout(timers.current[item.id]);
+    timers.current[item.id] = setTimeout(async () => {
+      const latest = itemsRef.current.find(i => i.id === item.id) || item;
+      const { error: err } = await sb.current.from('cards').upsert({ id: latest.id, data: { ...latest, by: clientId.current }, updated_at: new Date().toISOString() });
+      delete timers.current[item.id];
+      setSync(err ? 'error' : 'ok'); if (err) setError(err.message);
+    }, 500);
+  }, [backend]);
+
+  const saveItem = useCallback(item => {
+    setItems(prev => prev.some(i => i.id === item.id) ? prev.map(i => i.id === item.id ? item : i) : [...prev, item]);
+    pushCloud(item);
+  }, [pushCloud]);
+
+  const removeItem = useCallback(async id => {
+    setItems(prev => prev.filter(i => i.id !== id));
+    if (backend === 'cloud' && sb.current) {
+      clearTimeout(timers.current[id]); delete timers.current[id];
+      const { error: err } = await sb.current.from('cards').delete().eq('id', id);
+      if (err) { setSync('error'); setError(err.message); }
+    }
+  }, [backend]);
+
+  const addMany = useCallback(async list => {
+    setItems(prev => [...prev, ...list]);
+    if (backend === 'cloud' && sb.current) {
+      const { error: err } = await sb.current.from('cards').upsert(list.map(it => ({ id: it.id, data: { ...it, by: clientId.current } })));
+      if (err) { setSync('error'); setError(err.message); }
+    }
+  }, [backend]);
+
+  const replaceAll = useCallback(async list => {
+    const old = itemsRef.current;
+    setItems(list);
+    if (backend === 'cloud' && sb.current) {
+      const keep = new Set(list.map(i => i.id));
+      const del = old.filter(i => !keep.has(i.id)).map(i => i.id);
+      if (del.length) await sb.current.from('cards').delete().in('id', del);
+      if (list.length) await sb.current.from('cards').upsert(list.map(it => ({ id: it.id, data: { ...it, by: clientId.current } })));
+    }
+  }, [backend]);
+
+  return { items, ready, backend, sync, error, saveItem, removeItem, addMany, replaceAll };
+}
+
+/* ============================== 4. HELPERS =============================== */
+function fileToDataUrl(file, max = 900, q = 0.75) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onerror = rej;
+    r.onload = () => {
+      const img = new Image();
+      img.onerror = rej;
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', q));
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ============================ 5. UI COMPONENTS ============================ */
+function Img({ src, className = '', alt = '' }) {
+  const [bad, setBad] = useState(false);
+  useEffect(() => setBad(false), [src]);
+  if (!src || bad) return <div className={`flex items-center justify-center bg-[var(--inner2)] text-[var(--muted)] ${className}`}><ImageIcon size={22} /></div>;
+  return <img src={src} alt={alt} onError={() => setBad(true)} className={`object-cover ${className}`} loading="lazy" />;
+}
+
+function StatusStrip({ item, onChange, locked }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h);
+  }, [open]);
+  return (
+    <div ref={ref} className="absolute left-0 top-0 bottom-0 w-3.5 z-20 group">
+      <button
+        type="button" disabled={locked} aria-label={`Estat: ${item.status}`}
+        onClick={() => setOpen(o => !o)}
+        className={`w-full h-full rounded-l-2xl ${locked ? 'cursor-default' : 'cursor-pointer hover:w-4'} transition-all`}
+        style={{ background: STATUS_COLOR[item.status] }} />
+      <span className="pointer-events-none absolute left-5 top-3 whitespace-nowrap rounded-lg bg-black/80 text-white text-[11px] px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        Estat: {item.status}
+      </span>
+      {open && !locked && (
+        <div className="absolute left-5 top-3 z-30 w-44 rounded-2xl p-1.5 shadow-xl border border-[var(--line)] bg-[var(--inner)]">
+          {STATUSES.map(s => (
+            <button key={s.key} onClick={() => { onChange(s.key); setOpen(false); }}
+              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-sm hover:bg-[var(--inner2)] text-left">
+              <span className="w-3 h-3 rounded-full" style={{ background: s.color }} />
+              <span className="flex-1">{s.key}</span>
+              {item.status === s.key && <Check size={14} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CardHeader({ item, update, onZoneFilter, locked }) {
+  return (
+    <div className="pl-7 pr-4 pt-4">
+      <div className="flex items-start gap-2">
+        <span className="pill shrink-0 mt-1" style={{ background: 'var(--inner2)' }}>#{item.id}</span>
+        <input
+          className="field font-title text-xl font-semibold leading-tight flex-1 min-w-0 px-2 py-0.5 !bg-transparent"
+          value={item.name} readOnly={locked} aria-label="Nom de l'element"
+          onChange={e => update({ name: e.target.value })} />
+      </div>
+      <div className="mt-2 flex items-center gap-2 flex-wrap">
+        <select className="field text-xs px-2 py-1.5 max-w-[11rem]" value={item.zone} disabled={locked} onChange={e => update({ zone: e.target.value })} aria-label="Zona">
+          {ZONES.map(z => <option key={z}>{z}</option>)}
+        </select>
+        <button className="pill hover:brightness-95" title="Filtrar per aquesta zona" onClick={() => onZoneFilter(item.zone)}>
+          <Filter size={11} /> {item.zone}
+        </button>
+        <label className="ml-auto flex items-center gap-1.5 text-xs text-[var(--muted)]">
+          Núm. unitats
+          <input type="number" min="0" className="field w-16 px-2 py-1 text-sm text-[var(--ink)] text-center" readOnly={locked}
+            value={item.units} onChange={e => update({ units: e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value, 10) || 0) })} />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function Gallery({ photos, onZoom }) {
+  const [i, setI] = useState(0);
+  useEffect(() => { if (i >= photos.length) setI(0); }, [photos.length]);
+  const go = (d, e) => { e.stopPropagation(); setI(x => (x + d + photos.length) % photos.length); };
+  return (
+    <div className="relative rounded-2xl overflow-hidden bg-[var(--inner2)] h-full min-h-[10rem] group/g">
+      <button className="absolute inset-0 w-full h-full" onClick={() => photos.length && onZoom(photos, i)} aria-label="Ampliar foto">
+        <Img src={photos[i]} className="w-full h-full" />
+      </button>
+      {photos.length > 0 && <span className="absolute top-2 right-2 bg-black/40 text-white rounded-full p-1 opacity-0 group-hover/g:opacity-100 transition"><Maximize2 size={12} /></span>}
+      {photos.length > 1 && (
+        <>
+          <button onClick={e => go(-1, e)} aria-label="Foto anterior" className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-white/80 text-black rounded-full p-1 shadow"><ChevronLeft size={16} /></button>
+          <button onClick={e => go(1, e)} aria-label="Foto següent" className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-white/80 text-black rounded-full p-1 shadow"><ChevronRight size={16} /></button>
+          <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5">
+            {photos.map((_, k) => <span key={k} className={`h-1.5 rounded-full transition-all ${k === i ? 'w-4 bg-white' : 'w-1.5 bg-white/60'}`} />)}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function BlankBox({ label }) {
+  const [v, setV] = useState('');
+  return (
+    <label className="block">
+      <span className="text-[11px] text-[var(--muted)]">{label}</span>
+      <input value={v} onChange={e => setV(e.target.value)} placeholder="………………"
+        className="field w-full mt-0.5 px-3 py-2 text-sm !border-dashed" />
+    </label>
+  );
+}
+
+function WeddingCard({ item, mode, onSave, onEdit, onZoom, onZoneFilter }) {
+  const [flipped, setFlipped] = useState(false);
+  const pub = mode === 'public';
+  const showBack = flipped && !pub;
+  const update = patch => onSave({ ...item, ...patch });
+  const pref = prefSupplier(item);
+  const total = itemTotal(item);
+  const [expand, setExpand] = useState(false);
+
+  return (
+    <div className="scene h-[580px] sm:h-[500px]">
+      <div className={`flipper ${showBack ? 'is-flipped' : ''}`}>
+        {/* ----------------------------- CARA FRONTAL ----------------------------- */}
+        <section className="face rounded-2xl bg-[var(--card)] shadow-[0_6px_24px_-10px_rgba(80,40,60,.35)] flex flex-col"
+          style={{ pointerEvents: showBack ? 'none' : 'auto' }}>
+          <StatusStrip item={item} onChange={s => update({ status: s })} locked={pub} />
+          <CardHeader item={item} update={update} onZoneFilter={onZoneFilter} locked={pub} />
+          <div className="flex-1 min-h-0 flex flex-col sm:flex-row gap-3 pl-7 pr-4 py-3">
+            <div className="h-44 sm:h-auto sm:w-[46%] shrink-0"><Gallery photos={item.photos || []} onZoom={onZoom} /></div>
+            <div className="flex-1 min-h-0 flex flex-col gap-2">
+              <div className={`soft-scroll text-sm leading-snug text-[var(--ink)]/90 whitespace-pre-line ${expand ? 'overflow-y-auto' : 'overflow-hidden line-clamp-5'} flex-1 min-h-0`}>
+                {item.desc || <span className="text-[var(--muted)] italic">Sense descripció</span>}
+              </div>
+              {(item.desc || '').length > 130 && (
+                <button className="text-xs text-[var(--accent)] self-start font-semibold" onClick={() => setExpand(e => !e)}>{expand ? 'Mostrar menys' : 'Mostrar més'}</button>
+              )}
+              {pub ? (
+                <div className="space-y-2">
+                  <BlankBox label="Preu unitari / lloguer" />
+                  <BlankBox label="Preu total" />
+                </div>
+              ) : (
+                <div className="rounded-xl bg-[var(--inner)] border border-[var(--line)] p-2.5 text-sm">
+                  {pref ? (
+                    <>
+                      <div className="flex justify-between text-xs text-[var(--muted)]"><span>{pref.type === 'fix' ? 'Preu lloguer / fix' : 'Preu unitari'}</span><span className="truncate ml-2">{pref.name}</span></div>
+                      <div className="font-semibold">{pref.type === 'fix' ? `${fmt(num(pref.price))} fix` : `${fmt(num(pref.price))} /u`}</div>
+                      <div className="mt-1 flex justify-between items-baseline border-t border-[var(--line)] pt-1">
+                        <span className="text-xs text-[var(--muted)]">Preu total</span>
+                        <span className="font-title text-lg font-bold text-[var(--accent)]">{fmt(total)}</span>
+                      </div>
+                    </>
+                  ) : <div className="text-xs text-[var(--muted)] italic">Cap proveïdor preferit. Compara preus per triar-ne un.</div>}
+                </div>
+              )}
+            </div>
+          </div>
+          {!pub && (
+            <div className="px-4 pb-4 flex justify-end">
+              <button className="btn" onClick={() => setFlipped(true)}>Comparar preus <RotateCw size={14} /></button>
+            </div>
+          )}
+          {pub && <div className="pb-3" />}
+        </section>
+
+        {/* ---------------------------- CARA POSTERIOR ---------------------------- */}
+        <section className="face back rounded-2xl bg-[var(--card)] shadow-[0_6px_24px_-10px_rgba(80,40,60,.35)] flex flex-col"
+          style={{ pointerEvents: showBack ? 'auto' : 'none' }}>
+          <StatusStrip item={item} onChange={s => update({ status: s })} locked={pub} />
+          <CardHeader item={item} update={update} onZoneFilter={onZoneFilter} locked={pub} />
+          <div className="flex-1 min-h-0 pl-7 pr-4 py-3 flex flex-col gap-2">
+            <div className="soft-scroll overflow-auto rounded-xl border border-[var(--line)] bg-[var(--inner)] flex-1 min-h-0">
+              <table className="w-full text-xs">
+                <thead className="sticky top-0 bg-[var(--inner2)] text-[var(--muted)]">
+                  <tr><th className="p-1.5 text-left">★</th><th className="p-1.5 text-left">Foto</th><th className="p-1.5 text-left">Proveïdor</th><th className="p-1.5 text-right">Preu</th><th className="p-1.5 text-right">Preu total</th></tr>
+                </thead>
+                <tbody>
+                  {(item.suppliers || []).map(s => {
+                    const isPref = s.id === item.preferred;
+                    return (
+                      <tr key={s.id} className={`border-t border-[var(--line)] ${isPref ? 'bg-[var(--accent)]/15' : ''}`}>
+                        <td className="p-1.5"><input type="radio" name={`pref-${item.id}`} checked={isPref} onChange={() => update({ preferred: s.id })} aria-label="Proveïdor preferit" className="accent-[#B55475]" /></td>
+                        <td className="p-1.5"><Img src={s.photo} className="w-9 h-9 rounded-lg" /></td>
+                        <td className="p-1.5 max-w-[7rem]">
+                          {s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] font-semibold underline inline-flex items-center gap-1 break-words">{s.name || 'Enllaç'}<ExternalLink size={10} /></a> : <span className="font-semibold">{s.name}</span>}
+                          {isPref && <div className="text-[10px] text-[var(--accent)]">Preferit</div>}
+                        </td>
+                        <td className="p-1.5 text-right whitespace-nowrap">
+                          <div>{fmt(num(s.price))}</div>
+                          <div className="text-[10px] text-[var(--muted)]">{s.type === 'fix' ? 'Preu lloguer / fix' : 'Preu unitari'}</div>
+                        </td>
+                        <td className="p-1.5 text-right font-semibold whitespace-nowrap">{fmt(supplierTotal(item, s))}</td>
+                      </tr>
+                    );
+                  })}
+                  {!(item.suppliers || []).length && <tr><td colSpan="5" className="p-4 text-center text-[var(--muted)] italic">Cap proveïdor. Fes clic a «Editar» per afegir-ne.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <div className="rounded-xl border border-[var(--accent)]/50 bg-[var(--inner)] p-2.5 flex items-center justify-between text-sm">
+              <div>
+                <div className="text-[11px] text-[var(--muted)]">Proveïdor preferit</div>
+                <div className="font-semibold">{pref ? pref.name : '—'}</div>
+                {pref && <div className="text-xs">{pref.type === 'fix' ? `Preu lloguer / fix: ${fmt(num(pref.price))}` : `Preu unitari: ${fmt(num(pref.price))} × ${num(item.units)} u`}</div>}
+              </div>
+              <div className="text-right"><div className="text-[11px] text-[var(--muted)]">Preu total</div><div className="font-title text-xl font-bold text-[var(--accent)]">{fmt(total)}</div></div>
+            </div>
+          </div>
+          <div className="px-4 pb-4 flex justify-between">
+            <button className="btn" onClick={onEdit}><Pencil size={14} /> Editar</button>
+            <button className="btn" onClick={() => setFlipped(false)}><RotateCw size={14} className="scale-x-[-1]" /> Tornar</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function Lightbox({ data, onClose }) {
+  const [i, setI] = useState(data.index);
+  const n = data.photos.length;
+  useEffect(() => {
+    const h = e => { if (e.key === 'Escape') onClose(); if (e.key === 'ArrowRight') setI(x => (x + 1) % n); if (e.key === 'ArrowLeft') setI(x => (x - 1 + n) % n); };
+    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
+  }, [n]);
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
+      <button className="absolute top-4 right-4 text-white p-2" aria-label="Tancar"><X size={28} /></button>
+      <img src={data.photos[i]} alt="" className="max-h-[90vh] max-w-[92vw] object-contain rounded-xl" onClick={e => e.stopPropagation()} />
+      {n > 1 && <>
+        <button className="absolute left-3 text-white bg-white/10 rounded-full p-2" onClick={e => { e.stopPropagation(); setI((i - 1 + n) % n); }}><ChevronLeft size={26} /></button>
+        <button className="absolute right-3 text-white bg-white/10 rounded-full p-2" onClick={e => { e.stopPropagation(); setI((i + 1) % n); }}><ChevronRight size={26} /></button>
+        <div className="absolute bottom-5 text-white text-sm">{i + 1} / {n}</div>
+      </>}
+    </div>
+  );
+}
+
+function Modal({ title, onClose, children, wide }) {
+  return (
+    <div className="fixed inset-0 z-40 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <div className={`w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-xl'} max-h-[94vh] flex flex-col bg-[var(--page)] text-[var(--ink)] rounded-t-3xl sm:rounded-3xl shadow-2xl`}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--line)]">
+          <h2 className="font-title text-2xl font-bold">{title}</h2>
+          <button onClick={onClose} aria-label="Tancar" className="p-1.5 rounded-full hover:bg-[var(--inner2)]"><X size={20} /></button>
+        </div>
+        <div className="soft-scroll overflow-y-auto p-5 flex-1">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+const Label = ({ children }) => <span className="block text-xs font-semibold text-[var(--muted)] mb-1">{children}</span>;
+
+function CardForm({ initial, isNew, onSave, onDelete, onClose }) {
+  const [d, setD] = useState(() => JSON.parse(JSON.stringify(initial)));
+  const [photoUrl, setPhotoUrl] = useState('');
+  const set = p => setD(x => ({ ...x, ...p }));
+  const setSup = (id, p) => set({ suppliers: d.suppliers.map(s => s.id === id ? { ...s, ...p } : s) });
+  const addPhotos = async files => {
+    const out = []; for (const f of files) { try { out.push(await fileToDataUrl(f)); } catch {} }
+    set({ photos: [...d.photos, ...out] });
+  };
+  const addSupplier = () => { const s = { id: uid(), name: '', url: '', photo: '', type: 'unit', price: '' }; set({ suppliers: [...d.suppliers, s], preferred: d.preferred || s.id }); };
+  const rmSupplier = id => { const rest = d.suppliers.filter(s => s.id !== id); set({ suppliers: rest, preferred: d.preferred === id ? (rest[0]?.id || null) : d.preferred }); };
+  const submit = e => {
+    e.preventDefault();
+    if (!d.name.trim()) return alert('Cal posar un nom a la targeta.');
+    onSave({ ...d, name: d.name.trim(), units: num(d.units), suppliers: d.suppliers.map(s => ({ ...s, price: num(s.price) })) });
+  };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="col-span-2 sm:col-span-1"><Label>ID</Label><div className="field px-3 py-2 text-sm opacity-70">#{d.id} (automàtic)</div></div>
+        <div className="col-span-2 sm:col-span-1"><Label>Núm. unitats</Label><input type="number" min="0" className="field w-full px-3 py-2 text-sm" value={d.units} onChange={e => set({ units: e.target.value })} /></div>
+        <div className="col-span-2"><Label>Nom</Label><input className="field w-full px-3 py-2 text-sm" value={d.name} onChange={e => set({ name: e.target.value })} autoFocus placeholder="Ex.: Arc de cerimònia" /></div>
+        <div><Label>Zona</Label><select className="field w-full px-3 py-2 text-sm" value={d.zone} onChange={e => set({ zone: e.target.value })}>{ZONES.map(z => <option key={z}>{z}</option>)}</select></div>
+        <div><Label>Estat</Label><select className="field w-full px-3 py-2 text-sm" value={d.status} onChange={e => set({ status: e.target.value })}>{STATUSES.map(s => <option key={s.key}>{s.key}</option>)}</select></div>
+        <div className="col-span-2"><Label>Descripció / mides / notes de decoració</Label><textarea rows="3" className="field w-full px-3 py-2 text-sm" value={d.desc} onChange={e => set({ desc: e.target.value })} /></div>
+      </div>
+
+      <div>
+        <Label>Fotos (URL o pujar arxiu)</Label>
+        <div className="flex gap-2 mb-2">
+          <input className="field flex-1 px-3 py-2 text-sm" placeholder="https://…" value={photoUrl} onChange={e => setPhotoUrl(e.target.value)} />
+          <button type="button" className="btn" onClick={() => { if (photoUrl.trim()) { set({ photos: [...d.photos, photoUrl.trim()] }); setPhotoUrl(''); } }}>Afegir URL</button>
+          <label className="btn cursor-pointer"><Upload size={14} /> Pujar<input type="file" accept="image/*" multiple hidden onChange={e => { addPhotos([...e.target.files]); e.target.value = ''; }} /></label>
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          {d.photos.map((p, i) => (
+            <div key={i} className="relative"><Img src={p} className="w-16 h-16 rounded-xl" />
+              <button type="button" aria-label="Eliminar foto" className="absolute -top-1.5 -right-1.5 bg-[var(--accent)] text-white rounded-full p-0.5" onClick={() => set({ photos: d.photos.filter((_, k) => k !== i) })}><X size={12} /></button></div>
+          ))}
+          {!d.photos.length && <span className="text-xs text-[var(--muted)] italic">Cap foto afegida</span>}
+        </div>
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between mb-2"><Label>Proveïdors</Label><button type="button" className="btn" onClick={addSupplier}><Plus size={14} /> Afegir proveïdor</button></div>
+        <div className="space-y-3">
+          {d.suppliers.map((s, idx) => (
+            <div key={s.id} className={`rounded-2xl p-3 border ${d.preferred === s.id ? 'border-[var(--accent)] bg-[var(--accent)]/10' : 'border-[var(--line)] bg-[var(--card)]'}`}>
+              <div className="flex items-center justify-between mb-2">
+                <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer"><input type="radio" className="accent-[#B55475]" checked={d.preferred === s.id} onChange={() => set({ preferred: s.id })} /> Proveïdor preferit</label>
+                <button type="button" aria-label="Eliminar proveïdor" onClick={() => rmSupplier(s.id)} className="p-1 text-[var(--muted)] hover:text-[var(--accent)]"><Trash2 size={16} /></button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div><Label>Nom</Label><input className="field w-full px-3 py-2 text-sm" value={s.name} onChange={e => setSup(s.id, { name: e.target.value })} placeholder={`Proveïdor ${idx + 1}`} /></div>
+                <div><Label>Enllaç web</Label><input className="field w-full px-3 py-2 text-sm" value={s.url} onChange={e => setSup(s.id, { url: e.target.value })} placeholder="https://…" /></div>
+                <div className="col-span-2"><Label>Foto (URL)</Label>
+                  <div className="flex gap-2"><input className="field flex-1 px-3 py-2 text-sm" value={s.photo?.startsWith('data:') ? '(imatge pujada)' : s.photo} onChange={e => setSup(s.id, { photo: e.target.value })} placeholder="https://…" />
+                    <label className="btn cursor-pointer"><Upload size={14} /><input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; if (f) setSup(s.id, { photo: await fileToDataUrl(f, 300) }); e.target.value = ''; }} /></label></div></div>
+                <div>
+                  <Label>Tipus de preu</Label>
+                  <div className="flex rounded-xl overflow-hidden border border-[var(--line)] text-xs font-semibold">
+                    {[['unit', 'Preu unitari'], ['fix', 'Preu lloguer / fix']].map(([k, l]) => (
+                      <button key={k} type="button" onClick={() => setSup(s.id, { type: k })} className={`flex-1 py-2 ${s.type === k ? 'bg-[var(--accent)] text-white' : 'bg-[var(--inner)]'}`}>{l}</button>))}
+                  </div>
+                </div>
+                <div><Label>Preu (€)</Label><input inputMode="decimal" className="field w-full px-3 py-2 text-sm" value={s.price} onChange={e => setSup(s.id, { price: e.target.value })} placeholder="0,00" /></div>
+              </div>
+            </div>
+          ))}
+          {!d.suppliers.length && <div className="text-xs text-[var(--muted)] italic">Encara no hi ha proveïdors.</div>}
+        </div>
+      </div>
+
+      <div className="flex justify-between gap-2 pt-2 sticky bottom-0 bg-[var(--page)] pb-1">
+        {!isNew ? <button type="button" className="btn !text-[var(--accent)]" onClick={() => { if (confirm('Segur que vols eliminar aquesta targeta?')) onDelete(d.id); }}><Trash2 size={14} /> Eliminar</button> : <span />}
+        <div className="flex gap-2"><button type="button" className="btn" onClick={onClose}>Cancel·lar</button><button className="btn btn-primary">Desar targeta</button></div>
+      </div>
+    </form>
+  );
+}
+
+/* ------------------------- Importació / plantilla Excel ------------------- */
+const TEMPLATE_HEAD = ['Nom', 'Zona', 'Estat', 'Unitats', 'Descripció', 'Fotos (separades per |)',
+  'Proveïdor 1', 'Web 1', 'Foto 1', 'Tipus 1 (unitari/fix)', 'Preu 1',
+  'Proveïdor 2', 'Web 2', 'Foto 2', 'Tipus 2 (unitari/fix)', 'Preu 2',
+  'Proveïdor 3', 'Web 3', 'Foto 3', 'Tipus 3 (unitari/fix)', 'Preu 3', 'Preferit (1, 2 o 3)'];
+function downloadTemplate() {
+  const rows = [TEMPLATE_HEAD,
+    ['Arc de flors', 'Cerimònia', 'Pendent', 1, 'Arc rodó 2 m', 'https://exemple.cat/foto1.jpg|https://exemple.cat/foto2.jpg', 'Flors Mireia', 'https://exemple.cat/arc', '', 'fix', 380, 'Bloom Studio', 'https://exemple.cat/arc2', '', 'fix', 410, '', '', '', '', '', 1],
+    ['Cadires plegables', 'Festa', 'Falta decidir', 80, 'Fusta natural', '', 'Lloguer Vallès', 'https://exemple.cat/cadira', '', 'unitari', '2,80', '', '', '', '', '', '', '', '', '', '', 1]];
+  const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = TEMPLATE_HEAD.map(() => ({ wch: 20 }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Targetes');
+  XLSX.writeFile(wb, 'plantilla-decoracio-casament.xlsx');
+}
+function parseSheet(buf, existing) {
+  const wb = XLSX.read(buf, { type: 'array' });
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+  const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  const out = []; let id = parseInt(nextId(existing), 10);
+  for (const r of rows) {
+    const g = {}; Object.keys(r).forEach(k => { g[norm(k)] = r[k]; });
+    const pick = (...keys) => { for (const k of Object.keys(g)) if (keys.some(x => k.startsWith(x))) return g[k]; return ''; };
+    const name = String(pick('nom')).trim(); if (!name) continue;
+    const zone = ZONES.find(z => norm(z) === norm(pick('zona'))) || '(Sense categoria)';
+    const status = STATUSES.find(s => norm(s.key) === norm(pick('estat')))?.key || 'Pendent';
+    const suppliers = [];
+    for (let n = 1; n <= 3; n++) {
+      const sn = String(pick(`proveidor ${n}`)).trim(); const price = pick(`preu ${n}`);
+      if (!sn && price === '') continue;
+      const t = norm(pick(`tipus ${n}`));
+      suppliers.push({ id: uid(), name: sn, url: String(pick(`web ${n}`)).trim(), photo: String(pick(`foto ${n}`)).trim(), type: t.startsWith('fix') || t.startsWith('lloguer') ? 'fix' : 'unit', price: num(price), _n: n });
+    }
+    const pn = parseInt(pick('preferit'), 10);
+    const pref = suppliers.find(s => s._n === pn) || suppliers[0] || null;
+    suppliers.forEach(s => delete s._n);
+    out.push({
+      id: pad(id++), name, zone, status, units: num(pick('unitats')) , desc: String(pick('descripcio')).trim(),
+      photos: String(pick('fotos')).split('|').map(s => s.trim()).filter(Boolean), suppliers, preferred: pref ? pref.id : null,
+    });
+  }
+  return out;
+}
+
+function SettingsModal({ onClose, store, prefs }) {
+  const cfg = readCloudCfg() || { url: '', anonKey: '' };
+  const [url, setUrl] = useState(cfg.url); const [key, setKey] = useState(cfg.anonKey);
+  const fileRef = useRef(null);
+  const saveCloud = () => {
+    if (url.trim() && key.trim()) safeLS.set(LS_CLOUD, JSON.stringify({ url: url.trim(), anonKey: key.trim() })); else safeLS.del(LS_CLOUD);
+    location.reload();
+  };
+  const exportJson = () => download(`casament-copia-${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify({ version: 1, items: store.items }, null, 2)], { type: 'application/json' }));
+  const importJson = async f => {
+    try {
+      const j = JSON.parse(await f.text()); const list = Array.isArray(j) ? j : j.items;
+      if (!Array.isArray(list)) throw new Error();
+      if (!confirm(`Això substituirà les ${store.items.length} targetes actuals per les ${list.length} del fitxer. Continuar?`)) return;
+      await store.replaceAll(list); alert('Còpia importada correctament.'); onClose();
+    } catch { alert('El fitxer no és una còpia de seguretat vàlida.'); }
+  };
+  return (
+    <Modal title="Configuració" onClose={onClose}>
+      <div className="space-y-6">
+        <section>
+          <h3 className="font-semibold flex items-center gap-2 mb-1">{store.backend === 'cloud' ? <Cloud size={16} /> : <CloudOff size={16} />} Sincronització en línia (Supabase)</h3>
+          <p className="text-xs text-[var(--muted)] mb-3">Estat: <b>{store.backend === 'cloud' ? 'connectat al núvol' : 'mode local (només aquest navegador)'}</b>{store.error && <span className="text-[var(--accent)]"> · Error: {store.error}</span>}</p>
+          <Label>URL del projecte</Label><input className="field w-full px-3 py-2 text-sm mb-2" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://xxxx.supabase.co" />
+          <Label>Clau «anon public»</Label><input className="field w-full px-3 py-2 text-sm mb-3" value={key} onChange={e => setKey(e.target.value)} placeholder="eyJhbGciOi…" />
+          <div className="flex gap-2"><button className="btn btn-primary" onClick={saveCloud}>Desar i reconnectar</button>{(cfg.url) && <button className="btn" onClick={() => { safeLS.del(LS_CLOUD); location.reload(); }}>Tornar a mode local</button>}</div>
+          <p className="text-xs text-[var(--muted)] mt-2">Els passos per crear el projecte gratuït són al fitxer README.md.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold flex items-center gap-2 mb-2"><FileJson size={16} /> Còpia de seguretat (JSON)</h3>
+          <div className="flex gap-2 flex-wrap">
+            <button className="btn" onClick={exportJson}><Download size={14} /> Exportar còpia</button>
+            <button className="btn" onClick={() => fileRef.current.click()}><Upload size={14} /> Importar còpia</button>
+            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={e => { if (e.target.files[0]) importJson(e.target.files[0]); e.target.value = ''; }} />
+          </div>
+        </section>
+        <section>
+          <h3 className="font-semibold mb-2">Dades d'exemple</h3>
+          <button className="btn !text-[var(--accent)]" onClick={async () => { if (confirm('Això substituirà TOTES les targetes per les dades d\'exemple. Continuar?')) { await store.replaceAll(SAMPLE()); onClose(); } }}>Restaurar targetes d'exemple</button>
+        </section>
+      </div>
+    </Modal>
+  );
+}
+
+/* ----------------------------- Vista d'impressió -------------------------- */
+function PrintSheet({ items, mode, title }) {
+  const pub = mode === 'public';
+  const box = (label) => (<div style={{ marginTop: 6 }}><div style={{ fontSize: 10, color: '#555' }}>{label}</div><div style={{ border: '1px solid #444', borderRadius: 6, height: 28 }} /></div>);
+  return (
+    <div style={{ fontFamily: 'Nunito Sans, sans-serif', color: '#000' }}>
+      <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 26, margin: 0 }}>{title}</h1>
+      <div style={{ fontSize: 11, color: '#555', marginBottom: 10 }}>{pub ? 'Mode públic — fitxa per a visites a proveïdors' : 'Mode planificació'} · {items.length} targetes · {new Date().toLocaleDateString('ca-ES')}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        {items.map(it => {
+          const p = prefSupplier(it);
+          return (
+            <div key={it.id} className="print-card" style={{ border: '1px solid #bbb', borderLeft: `8px solid ${STATUS_COLOR[it.status]}`, borderRadius: 10, padding: 10, display: 'flex', gap: 10 }}>
+              <div style={{ width: 110, flexShrink: 0 }}>
+                {it.photos?.[0] ? <img src={it.photos[0]} style={{ width: 110, height: 110, objectFit: 'cover', borderRadius: 8 }} /> : <div style={{ width: 110, height: 110, background: '#eee', borderRadius: 8 }} />}
+              </div>
+              <div style={{ flex: 1, fontSize: 11 }}>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>#{it.id} · {it.name}</div>
+                <div style={{ color: '#555' }}>{it.zone}{!pub && ` · ${it.status}`}</div>
+                <div style={{ margin: '4px 0' }}>{it.desc}</div>
+                <div><b>Núm. unitats:</b> {it.units}</div>
+                {pub ? <>{box('Preu unitari / lloguer')}{box('Preu total')}</> : (
+                  <>
+                    {(it.suppliers || []).map(s => (
+                      <div key={s.id} style={{ marginTop: 3, fontWeight: s.id === it.preferred ? 700 : 400 }}>
+                        {s.id === it.preferred ? '★ ' : '• '}{s.name}: {fmt(num(s.price))} {s.type === 'fix' ? '(lloguer / fix)' : '/u'} → {fmt(supplierTotal(it, s))}
+                      </div>
+                    ))}
+                    {p && <div style={{ marginTop: 4, fontWeight: 700 }}>Preu total: {fmt(itemTotal(it))}</div>}
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {!pub && <div style={{ textAlign: 'right', marginTop: 12, fontWeight: 700 }}>Pressupost estimat: {fmt(items.reduce((a, i) => a + itemTotal(i), 0))}</div>}
+    </div>
+  );
+}
+
+/* ================================ 6. APP ================================= */
+function App() {
+  const store = useStore();
+  const { items, ready } = store;
+  const prefs0 = (() => { try { return JSON.parse(safeLS.get(LS_PREFS) || '{}'); } catch { return {}; } })();
+  const [dark, setDark] = useState(prefs0.dark ?? (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
+  const [mode, setMode] = useState(prefs0.mode || 'plan');
+  const [q, setQ] = useState('');
+  const [fStatus, setFStatus] = useState([]);
+  const [fZone, setFZone] = useState([]);
+  const [fShop, setFShop] = useState('');
+  const [sortKey, setSortKey] = useState('id');
+  const [sortDir, setSortDir] = useState('asc');
+  const [showFilters, setShowFilters] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [lightbox, setLightbox] = useState(null);
+  const [settings, setSettings] = useState(false);
+  const [importMenu, setImportMenu] = useState(false);
+  const impRef = useRef(null);
+  const pub = mode === 'public';
+  const TITLE = 'Decoració & Mobiliari Casament';
+
+  useEffect(() => { document.documentElement.classList.toggle('dark', dark); safeLS.set(LS_PREFS, JSON.stringify({ dark, mode })); }, [dark, mode]);
+
+  const shops = useMemo(() => [...new Set(items.map(i => prefSupplier(i)?.name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ca')), [items]);
+
+  const filtered = useMemo(() => {
+    const n = q.trim().toLowerCase();
+    let list = items.filter(it => {
+      if (fStatus.length && !fStatus.includes(it.status)) return false;
+      if (fZone.length && !fZone.includes(it.zone)) return false;
+      if (fShop && prefSupplier(it)?.name !== fShop) return false;
+      if (n) {
+        const hay = [it.id, '#' + it.id, it.name, it.desc, ...(pub ? [] : (it.suppliers || []).map(s => s.name))].join(' ').toLowerCase();
+        if (!hay.includes(n)) return false;
+      }
+      return true;
+    });
+    const dir = sortDir === 'asc' ? 1 : -1;
+    const cmp = {
+      id: (a, b) => a.id.localeCompare(b.id),
+      zone: (a, b) => ZONES.indexOf(a.zone) - ZONES.indexOf(b.zone),
+      status: (a, b) => STATUSES.findIndex(s => s.key === a.status) - STATUSES.findIndex(s => s.key === b.status),
+      name: (a, b) => a.name.localeCompare(b.name, 'ca'),
+      price: (a, b) => itemTotal(a) - itemTotal(b),
+    }[sortKey];
+    return list.sort((a, b) => dir * cmp(a, b));
+  }, [items, q, fStatus, fZone, fShop, sortKey, sortDir, pub]);
+
+  const counts = useMemo(() => Object.fromEntries(STATUSES.map(s => [s.key, items.filter(i => i.status === s.key).length])), [items]);
+  const budget = useMemo(() => items.reduce((a, i) => a + itemTotal(i), 0), [items]);
+  const activeFilters = fStatus.length + fZone.length + (fShop ? 1 : 0) + (q ? 1 : 0);
+  const clearFilters = () => { setQ(''); setFStatus([]); setFZone([]); setFShop(''); };
+  const toggle = (arr, setArr, v) => setArr(arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
+
+  const newItem = () => ({ id: nextId(items), name: '', zone: fZone.length === 1 ? fZone[0] : '(Sense categoria)', status: 'Pendent', units: 1, desc: '', photos: [], suppliers: [], preferred: null });
+
+  const onImport = async f => {
+    try {
+      const list = parseSheet(await f.arrayBuffer(), items);
+      if (!list.length) return alert('No s\'ha trobat cap fila vàlida. Descarrega la plantilla per veure el format.');
+      if (confirm(`Es crearan ${list.length} targetes noves. Continuar?`)) await store.addMany(list);
+    } catch (e) { console.error(e); alert('No s\'ha pogut llegir el fitxer. Comprova que sigui .xlsx o .csv.'); }
+  };
+
+  if (!ready) return <div className="min-h-screen flex items-center justify-center font-title text-2xl text-[var(--muted)]">Carregant…</div>;
+
+  return (
+    <div className="min-h-screen">
+      {/* ------------------------------ CAPÇALERA ------------------------------ */}
+      <header className="sticky top-0 z-30 backdrop-blur bg-[var(--page)]/85 border-b border-[var(--line)]">
+        <div className="max-w-[1500px] mx-auto px-4 py-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="font-title text-2xl sm:text-3xl font-bold flex items-center gap-2 mr-auto"><Heart size={22} className="text-[var(--accent)]" fill="currentColor" /> {TITLE}</h1>
+            <span className={`pill ${store.sync === 'error' ? '!bg-red-200 !text-red-900' : ''}`} title={store.error || ''}>
+              {store.backend === 'cloud' ? <Cloud size={12} /> : <CloudOff size={12} />}
+              {store.backend === 'cloud' ? (store.sync === 'saving' ? 'Desant…' : store.sync === 'error' ? 'Error de sincronització' : 'Sincronitzat') : 'Mode local'}
+            </span>
+            <div className="flex rounded-full border border-[var(--line)] overflow-hidden text-xs font-semibold">
+              <button onClick={() => setMode('plan')} className={`px-3 py-1.5 ${!pub ? 'bg-[var(--accent)] text-white' : 'bg-[var(--inner)]'}`}><ClipboardList size={12} className="inline mr-1" />Mode Planificació</button>
+              <button onClick={() => setMode('public')} className={`px-3 py-1.5 ${pub ? 'bg-[var(--accent)] text-white' : 'bg-[var(--inner)]'}`}><Eye size={12} className="inline mr-1" />Mode Públic</button>
+            </div>
+            <button className="btn" onClick={() => setDark(d => !d)} aria-label="Canviar tema">{dark ? <><Sun size={14} /> Clar</> : <><Moon size={14} /> Fosc</>}</button>
+            <button className="btn" onClick={() => window.print()}><Printer size={14} /> Exportar PDF</button>
+            <button className="btn" onClick={() => setSettings(true)} aria-label="Configuració"><Settings size={14} /></button>
+          </div>
+
+          {/* Comptadors */}
+          <div className="mt-3 flex items-center gap-2 flex-wrap text-xs">
+            <span className="pill !bg-[var(--inner)] border border-[var(--line)]">{items.length} elements</span>
+            {STATUSES.map(s => (
+              <button key={s.key} onClick={() => toggle(fStatus, setFStatus, s.key)} className={`pill border ${fStatus.includes(s.key) ? 'ring-2 ring-[var(--accent)]' : ''}`} style={{ background: 'var(--inner)', borderColor: s.color }}>
+                <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} />{s.key}: {counts[s.key]}
+              </button>
+            ))}
+            {!pub && <span className="ml-auto font-title text-lg font-bold text-[var(--accent)]">Pressupost estimat: {fmt(budget)}</span>}
+          </div>
+
+          {/* Cerca, filtres i ordenació */}
+          <div className="mt-3 flex gap-2 flex-wrap items-center">
+            <div className="relative flex-1 min-w-[12rem]">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+              <input className="field w-full pl-9 pr-3 py-2 text-sm" placeholder="Cerca per nom, ID, descripció o proveïdor…" value={q} onChange={e => setQ(e.target.value)} />
+            </div>
+            <button className="btn" onClick={() => setShowFilters(s => !s)}><Filter size={14} /> Filtres{activeFilters ? ` (${activeFilters})` : ''}</button>
+            <div className="flex items-center gap-1">
+              <select className="field text-sm px-3 py-2" value={sortKey} onChange={e => setSortKey(e.target.value)} aria-label="Ordenar per">
+                <option value="id">Ordenar per: ID</option><option value="zone">Ordenar per: Zona</option><option value="status">Ordenar per: Estat</option><option value="name">Ordenar per: Nom</option>
+                {!pub && <option value="price">Ordenar per: Preu total</option>}
+              </select>
+              <button className="btn !px-2.5" onClick={() => setSortDir(d => d === 'asc' ? 'desc' : 'asc')} aria-label="Canviar direcció">{sortDir === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}</button>
+            </div>
+            {activeFilters > 0 && <button className="btn !text-[var(--accent)]" onClick={clearFilters}><X size={14} /> Esborrar filtres</button>}
+            <div className="relative">
+              <button className="btn btn-primary" onClick={() => setEditing({ isNew: true, item: newItem() })}><Plus size={14} /> Afegir targeta</button>
+            </div>
+            <div className="relative">
+              <button className="btn" onClick={() => setImportMenu(m => !m)}><FileSpreadsheet size={14} /> Importar Excel / CSV</button>
+              {importMenu && (
+                <div className="absolute right-0 mt-1 w-60 rounded-2xl p-1.5 shadow-xl border border-[var(--line)] bg-[var(--inner)] z-40" onMouseLeave={() => setImportMenu(false)}>
+                  <button className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-[var(--inner2)] flex items-center gap-2" onClick={() => { setImportMenu(false); impRef.current.click(); }}><Upload size={14} /> Pujar fitxer (.xlsx / .csv)</button>
+                  <button className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-[var(--inner2)] flex items-center gap-2" onClick={() => { setImportMenu(false); downloadTemplate(); }}><Download size={14} /> Descarregar plantilla Excel</button>
+                </div>
+              )}
+              <input ref={impRef} type="file" accept=".xlsx,.xls,.csv" hidden onChange={e => { if (e.target.files[0]) onImport(e.target.files[0]); e.target.value = ''; }} />
+            </div>
+          </div>
+
+          {showFilters && (
+            <div className="mt-3 rounded-2xl bg-[var(--card)] p-3 space-y-3 text-sm">
+              <div><Label>Estat</Label><div className="flex gap-1.5 flex-wrap">{STATUSES.map(s => (
+                <button key={s.key} onClick={() => toggle(fStatus, setFStatus, s.key)} className={`pill border ${fStatus.includes(s.key) ? 'text-white' : ''}`} style={{ borderColor: s.color, background: fStatus.includes(s.key) ? s.color : 'var(--inner)' }}>{s.key}</button>))}</div></div>
+              <div><Label>Zona</Label><div className="flex gap-1.5 flex-wrap">{ZONES.map(z => (
+                <button key={z} onClick={() => toggle(fZone, setFZone, z)} className={`pill border border-[var(--line)] ${fZone.includes(z) ? '!bg-[var(--accent)] !text-white' : ''}`}>{z}</button>))}</div></div>
+              {!pub && <div className="max-w-xs"><Label>Proveïdor preferit / Botiga</Label>
+                <select className="field w-full px-3 py-2 text-sm" value={fShop} onChange={e => setFShop(e.target.value)}><option value="">Tots</option>{shops.map(s => <option key={s}>{s}</option>)}</select></div>}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* ------------------------------- TARGETES ------------------------------- */}
+      <main className="max-w-[1500px] mx-auto px-4 py-6">
+        {pub && <div className="mb-4 rounded-2xl bg-[var(--card)] px-4 py-3 text-sm flex items-center gap-2"><Eye size={16} className="text-[var(--accent)]" /> <b>Mode Públic:</b> només es mostra la cara frontal, sense proveïdors ni totals. Apunta els pressupostos als quadres buits.</div>}
+        {filtered.length === 0 ? (
+          <div className="text-center py-20 text-[var(--muted)]">
+            <div className="font-title text-2xl mb-2">No s'ha trobat cap targeta</div>
+            {activeFilters > 0 ? <button className="btn" onClick={clearFilters}>Esborrar filtres</button> : <button className="btn btn-primary" onClick={() => setEditing({ isNew: true, item: newItem() })}><Plus size={14} /> Afegir la primera targeta</button>}
+          </div>
+        ) : (
+          <div className="grid gap-6 grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3">
+            {filtered.map(it => (
+              <WeddingCard key={it.id} item={it} mode={mode} onSave={store.saveItem}
+                onEdit={() => setEditing({ isNew: false, item: it })}
+                onZoom={(photos, index) => setLightbox({ photos, index })}
+                onZoneFilter={z => setFZone([z])} />
+            ))}
+          </div>
+        )}
+        {!pub && (
+          <div className="mt-8 text-center text-xs text-[var(--muted)]">Mostrant {filtered.length} de {items.length} targetes · Subtotal filtrat: <b>{fmt(filtered.reduce((a, i) => a + itemTotal(i), 0))}</b></div>
+        )}
+      </main>
+
+      {editing && (
+        <Modal wide title={editing.isNew ? 'Nova targeta' : `Editar targeta #${editing.item.id}`} onClose={() => setEditing(null)}>
+          <CardForm initial={editing.item} isNew={editing.isNew} onClose={() => setEditing(null)}
+            onSave={it => { store.saveItem(it); setEditing(null); }}
+            onDelete={id => { store.removeItem(id); setEditing(null); }} />
+        </Modal>
+      )}
+      {lightbox && <Lightbox data={lightbox} onClose={() => setLightbox(null)} />}
+      {settings && <SettingsModal onClose={() => setSettings(false)} store={store} />}
+      {ReactDOM.createPortal(<PrintSheet items={filtered} mode={mode} title={TITLE} />, document.getElementById('print-root'))}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
